@@ -45,9 +45,8 @@
   .head-btns { display:flex; gap:5px; flex:none; }
   .head-btns button { border:0; border-radius:12px; cursor:pointer; font-weight:800; -webkit-tap-highlight-color:transparent; }
   .head-btns button:active { filter:brightness(.95); }
-  #shareBtn { background:#16a34a; color:#fff; padding:8px 10px; font-size:11.5px; }
-  #listBtn { background:#e0f2fe; color:#0369a1; padding:8px 10px; font-size:11.5px; }
-  #resetBtn { background:#f1f5f9; color:#64748b; padding:8px 10px; font-size:13px; }
+  #shareBtn { background:#16a34a; color:#fff; padding:8px 12px; font-size:12px; }
+  #listBtn { background:#e0f2fe; color:#0369a1; padding:8px 12px; font-size:12px; }
 
   .pills { display:grid; grid-template-columns:repeat(3,1fr); gap:7px; margin-bottom:9px; }
   .pill { border-radius:14px; padding:8px 6px; text-align:center; }
@@ -152,6 +151,13 @@
 
   .tip { text-align:center; padding:4px 0; font-size:11.5px; font-weight:700; color:#64748b; }
   .tip .g { color:#16a34a; } .tip .o { color:#ea580c; }
+
+  /* Gefahrenzone: Reset unauffällig, mit Warnung, unten versteckt */
+  .danger-zone { margin-top:22px; padding:16px 14px 8px; border-top:1px dashed #d1d5db; text-align:center; }
+  .danger-text { font-size:12px; color:#94a3b8; font-weight:600; line-height:1.55; margin-bottom:12px; }
+  .danger-text b { color:#64748b; }
+  #resetBtn { background:#fff; color:#dc2626; border:1.5px solid #fecaca; border-radius:12px; padding:9px 14px; font-size:12.5px; font-weight:800; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+  #resetBtn:active { background:#fef2f2; }
 </style>
 </head>
 <body>
@@ -169,7 +175,6 @@
       <div class="head-btns">
         <button id="listBtn">📋 Liste</button>
         <button id="shareBtn">📤 Teilen</button>
-        <button id="resetBtn" title="Alles zurücksetzen">🔄</button>
       </div>
     </div>
     <div class="pills">
@@ -194,6 +199,11 @@
   </div>
   <div id="sections"></div>
   <p class="tip">👉 Tipp auf einen Sticker: Fehlt 🔍 → <span class="g">Hab ich ✅</span> → <span class="o">Doppelt 🔁</span></p>
+
+  <div class="danger-zone">
+    <div class="danger-text">⚠️ <b>Vorsicht:</b> Der Knopf hier unten löscht deine <b>komplette Sammlung</b> und kann nicht rückgängig gemacht werden. Nur benutzen, wenn du wirklich ganz von vorne anfangen willst.<br>💡 Sichere vorher deinen Stand über <b>📋 Liste → „Backup-Link kopieren"</b>.</div>
+    <button id="resetBtn">🗑️ Ganze Sammlung löschen</button>
+  </div>
 </main>
 
 <script>
@@ -592,7 +602,8 @@ document.getElementById("listBtn").addEventListener("click", () => {
 
 /* ── Reset ────────────────────────────────────────────────────── */
 document.getElementById("resetBtn").addEventListener("click", () => {
-  if (!confirm("Von vorne anfangen? Dann sind alle deine Sticker wieder leer! 🙈")) return;
+  if (!confirm("⚠️ Wirklich ALLES löschen?\n\nDeine komplette Sammlung wird gelöscht und kann nicht zurückgeholt werden. 🙈\n\nTipp: Backup-Link vorher sichern (📋 Liste).")) return;
+  if (!confirm("Ganz sicher? Letzte Warnung — danach ist alles leer.")) return;
   state = new Array(TOTAL).fill(0);
   saveState();
   render();
