@@ -41,7 +41,8 @@
   .brand { display:flex; align-items:center; gap:8px; min-width:0; }
   .brand .ball { font-size:24px; line-height:1; }
   .brand .t1 { font-weight:800; font-size:17px; line-height:1; color:#0f172a; white-space:nowrap; }
-  .brand .t2 { font-size:10px; font-weight:700; color:#64748b; letter-spacing:.3px; margin-top:2px; white-space:nowrap; }
+  .brand .t2 { font-size:10px; font-weight:700; color:#64748b; letter-spacing:.3px; margin-top:2px; white-space:nowrap; cursor:pointer; }
+  .brand .t2:active { color:#16a34a; }
   .head-btns { display:flex; gap:5px; flex:none; }
   .head-btns button { border:0; border-radius:12px; cursor:pointer; font-weight:800; -webkit-tap-highlight-color:transparent; }
   .head-btns button:active { filter:brightness(.95); }
@@ -152,6 +153,19 @@
   .tip { text-align:center; padding:4px 0; font-size:11.5px; font-weight:700; color:#64748b; }
   .tip .g { color:#16a34a; } .tip .o { color:#ea580c; }
 
+  /* Willkommens-/Namens-Fenster */
+  .welcome-overlay { position:fixed; inset:0; z-index:50; background:rgba(15,23,42,.55); display:flex; align-items:center; justify-content:center; padding:20px; }
+  .welcome-overlay[hidden] { display:none; }
+  .welcome-card { background:#fff; border-radius:24px; padding:24px 20px; max-width:340px; width:100%; text-align:center; box-shadow:0 20px 55px rgba(0,0,0,.35); }
+  .welcome-card .we { font-size:42px; line-height:1; }
+  .welcome-card h2 { font-family:'Baloo 2',system-ui,sans-serif; font-size:22px; margin:8px 0 6px; color:#0f172a; }
+  .welcome-card p { font-size:13.5px; color:#475569; line-height:1.5; margin-bottom:14px; font-weight:600; }
+  #welcomeName { width:100%; border:2px solid #cbd5e1; border-radius:14px; padding:12px 14px; font-size:16px; font-family:inherit; text-align:center; -webkit-appearance:none; }
+  #welcomeName:focus { outline:none; border-color:#16a34a; }
+  #welcomeOk { width:100%; margin-top:12px; border:0; border-radius:14px; padding:13px; background:#16a34a; color:#fff; font-size:15px; font-weight:800; cursor:pointer; font-family:inherit; }
+  #welcomeOk:active { filter:brightness(.95); }
+  #welcomeSkip { margin-top:10px; background:none; border:0; color:#94a3b8; font-size:13px; font-weight:700; cursor:pointer; font-family:inherit; text-decoration:underline; }
+
   /* Gefahrenzone: Reset unauffällig, mit Warnung, unten versteckt */
   .danger-zone { margin-top:22px; padding:16px 14px 8px; border-top:1px dashed #d1d5db; text-align:center; }
   .danger-text { font-size:12px; color:#94a3b8; font-weight:600; line-height:1.55; margin-bottom:12px; }
@@ -169,7 +183,7 @@
         <span class="ball">⚽</span>
         <div style="min-width:0">
           <div class="disp t1">WM Sticker 2026</div>
-          <div class="t2">DEIN TAUSCH-HELFER</div>
+          <div class="t2" id="nameLine" title="Tippen zum Namen ändern">DEIN TAUSCH-HELFER</div>
         </div>
       </div>
       <div class="head-btns">
@@ -205,6 +219,17 @@
     <button id="resetBtn">🗑️ Ganze Sammlung löschen</button>
   </div>
 </main>
+
+<div id="welcome" class="welcome-overlay" hidden>
+  <div class="welcome-card">
+    <div class="we">👋⚽</div>
+    <h2 id="welcomeTitle">Willkommen!</h2>
+    <p id="welcomeText">Wie heißt du? Dein Name wird deinen Tauschpartnern angezeigt. (Kannst du später jederzeit ändern.)</p>
+    <input id="welcomeName" type="text" maxlength="24" placeholder="Dein Name…" autocomplete="off" spellcheck="false">
+    <button id="welcomeOk">Los geht's! ⚽</button>
+    <div><button id="welcomeSkip">Überspringen</button></div>
+  </div>
+</div>
 
 <script>
 "use strict";
@@ -352,7 +377,7 @@ pushSection("Cola-Sticker", "Coca-Cola Specials", "🥤",
 const TOTAL = SLOTS.length;   // = 992
 
 /* ── State ────────────────────────────────────────────────────── */
-const KEY = "wm26_state_v2", NKEY = "wm26_name";
+const KEY = "wm26_state_v2", NKEY = "wm26_name", WKEY = "wm26_welcomed";
 let curFilter = "all";
 
 function loadState() {
@@ -496,12 +521,7 @@ document.getElementById("search").addEventListener("input", applyView);
 
 /* ── Teilen ───────────────────────────────────────────────────── */
 document.getElementById("shareBtn").addEventListener("click", async () => {
-  let name = prompt("Dein Name (wird deinem Tauschpartner angezeigt):",
-                    localStorage.getItem(NKEY) || "");
-  if (name === null) return;
-  name = name.trim();
-  if (name) localStorage.setItem(NKEY, name);
-
+  const name = (localStorage.getItem(NKEY) || "").trim();   // wird beim Willkommen/Kopf gesetzt
   const url = location.origin + location.pathname + "#s=" + encodeState(state)
             + (name ? "&n=" + encodeURIComponent(name) : "");
   let miss = 0, dup = 0;
@@ -709,9 +729,47 @@ function handleHash() {
 
 window.addEventListener("hashchange", handleHash);
 
+/* ── Name / Willkommen ────────────────────────────────────────── */
+function updateNameDisplay() {
+  const nm = (localStorage.getItem(NKEY) || "").trim();
+  document.getElementById("nameLine").textContent = nm ? "👋 " + nm : "DEIN TAUSCH-HELFER";
+}
+
+function showNameDialog(mode) {
+  const ov = document.getElementById("welcome");
+  const inp = document.getElementById("welcomeName");
+  const isEdit = mode === "edit";
+  document.getElementById("welcomeTitle").textContent = isEdit ? "Dein Name" : "Willkommen! 👋";
+  document.getElementById("welcomeText").textContent = isEdit
+    ? "Ändere deinen Namen — er wird deinen Tauschpartnern angezeigt."
+    : "Wie heißt du? Dein Name wird deinen Tauschpartnern angezeigt. (Kannst du später jederzeit ändern.)";
+  document.getElementById("welcomeSkip").textContent = isEdit ? "Abbrechen" : "Überspringen";
+  inp.value = isEdit ? (localStorage.getItem(NKEY) || "") : "";
+  ov.hidden = false;
+  setTimeout(() => inp.focus(), 60);
+}
+
+function closeNameDialog(save) {
+  if (save) {
+    const v = document.getElementById("welcomeName").value.trim();
+    if (v) localStorage.setItem(NKEY, v); else localStorage.removeItem(NKEY);
+  }
+  localStorage.setItem(WKEY, "1");
+  document.getElementById("welcome").hidden = true;
+  updateNameDisplay();
+}
+
+document.getElementById("welcomeOk").addEventListener("click", () => closeNameDialog(true));
+document.getElementById("welcomeSkip").addEventListener("click", () => closeNameDialog(false));
+document.getElementById("welcomeName").addEventListener("keydown", (e) => { if (e.key === "Enter") closeNameDialog(true); });
+document.getElementById("nameLine").addEventListener("click", () => showNameDialog("edit"));
+
 /* ── Start ────────────────────────────────────────────────────── */
 render();
 handleHash();
+updateNameDisplay();
+// Beim allerersten Öffnen freundlich nach dem Namen fragen (nicht, wenn ein Link geöffnet wurde)
+if (!localStorage.getItem(WKEY) && !location.hash) showNameDialog("welcome");
 </script>
 </body>
 </html>
