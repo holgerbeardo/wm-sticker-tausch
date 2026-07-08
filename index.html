@@ -380,13 +380,19 @@ const TOTAL = SLOTS.length;   // = 992
 const KEY = "wm26_state_v2", NKEY = "wm26_name", WKEY = "wm26_welcomed";
 let curFilter = "all";
 
+/* Sichere localStorage-Zugriffe: im Safari-Privatmodus oder bei vollem
+   Speicher werfen set/get sonst eine Exception und würden die App stören. */
+function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+function lsRemove(k) { try { localStorage.removeItem(k); } catch (e) {} }
+
 function loadState() {
-  const raw = localStorage.getItem(KEY);
+  const raw = lsGet(KEY);
   if (raw && raw.length === TOTAL && /^[012]+$/.test(raw)) return Array.from(raw, Number);
   return new Array(TOTAL).fill(0);
 }
 let state = loadState();
-function saveState() { localStorage.setItem(KEY, state.join("")); }
+function saveState() { lsSet(KEY, state.join("")); }
 
 /* ── Sharing-Codec: 2 Bit pro Sticker → Base64url ─────────────── */
 function encodeState(arr) {
@@ -481,7 +487,9 @@ function applyView() {
         || (curFilter === "missing" && st === 0)
         || (curFilter === "have" && st === 1)
         || (curFilter === "double" && st === 2);
-      const searchOk = titleHit || SLOTS[i].name.toLowerCase().includes(q);
+      const slot = SLOTS[i];
+      const searchOk = titleHit || slot.name.toLowerCase().includes(q)
+        || slot.num.toLowerCase().includes(q) || slot.corner.toLowerCase().includes(q);
       const show = filterOk && searchOk;
       tiles[j].classList.toggle("hidden", !show);
       if (show) visibleInCard++;
@@ -521,7 +529,7 @@ document.getElementById("search").addEventListener("input", applyView);
 
 /* ── Teilen ───────────────────────────────────────────────────── */
 document.getElementById("shareBtn").addEventListener("click", async () => {
-  const name = (localStorage.getItem(NKEY) || "").trim();   // wird beim Willkommen/Kopf gesetzt
+  const name = (lsGet(NKEY) || "").trim();   // wird beim Willkommen/Kopf gesetzt
   const url = location.origin + location.pathname + "#s=" + encodeState(state)
             + (name ? "&n=" + encodeURIComponent(name) : "");
   let miss = 0, dup = 0;
@@ -586,7 +594,7 @@ function renderMyList() {
     <button id="exitList">✕ Schließen</button>
   </div>`;
 
-  const nm = localStorage.getItem(NKEY) || "";
+  const nm = lsGet(NKEY) || "";
   const code = encodeState(state);
   const backupLink = location.origin + location.pathname + "#r=" + code + (nm ? "&n=" + encodeURIComponent(nm) : "");
 
@@ -731,7 +739,7 @@ window.addEventListener("hashchange", handleHash);
 
 /* ── Name / Willkommen ────────────────────────────────────────── */
 function updateNameDisplay() {
-  const nm = (localStorage.getItem(NKEY) || "").trim();
+  const nm = (lsGet(NKEY) || "").trim();
   document.getElementById("nameLine").textContent = nm ? "👋 " + nm : "DEIN TAUSCH-HELFER";
 }
 
@@ -744,7 +752,7 @@ function showNameDialog(mode) {
     ? "Ändere deinen Namen — er wird deinen Tauschpartnern angezeigt."
     : "Wie heißt du? Dein Name wird deinen Tauschpartnern angezeigt. (Kannst du später jederzeit ändern.)";
   document.getElementById("welcomeSkip").textContent = isEdit ? "Abbrechen" : "Überspringen";
-  inp.value = isEdit ? (localStorage.getItem(NKEY) || "") : "";
+  inp.value = isEdit ? (lsGet(NKEY) || "") : "";
   ov.hidden = false;
   setTimeout(() => inp.focus(), 60);
 }
@@ -752,9 +760,9 @@ function showNameDialog(mode) {
 function closeNameDialog(save) {
   if (save) {
     const v = document.getElementById("welcomeName").value.trim();
-    if (v) localStorage.setItem(NKEY, v); else localStorage.removeItem(NKEY);
+    if (v) lsSet(NKEY, v); else lsRemove(NKEY);
   }
-  localStorage.setItem(WKEY, "1");
+  lsSet(WKEY, "1");
   document.getElementById("welcome").hidden = true;
   updateNameDisplay();
 }
@@ -769,7 +777,7 @@ render();
 handleHash();
 updateNameDisplay();
 // Beim allerersten Öffnen freundlich nach dem Namen fragen (nicht, wenn ein Link geöffnet wurde)
-if (!localStorage.getItem(WKEY) && !location.hash) showNameDialog("welcome");
+if (!lsGet(WKEY) && !location.hash) showNameDialog("welcome");
 </script>
 </body>
 </html>
