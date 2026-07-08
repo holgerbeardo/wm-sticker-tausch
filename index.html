@@ -5,6 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#16a34a">
 <title>WM Sticker 2026 – Tausch-Helfer</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="WM Sticker">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
+<link rel="icon" type="image/png" href="assets/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
@@ -78,11 +85,15 @@
   .match { border-radius:14px; padding:11px 13px; margin-top:8px; font-size:13.5px; line-height:1.55; }
   .match h3 { font-size:13.5px; margin-bottom:4px; }
   .match-give { background:#f0fdf4; } .match-get { background:#fff7ed; }
+  .match-save { background:#eef2ff; }
+  .match-save .saveinfo { font-size:12.5px; color:#475569; font-weight:600; line-height:1.5; margin-bottom:4px; }
+  .restore-in { width:100%; margin:8px 0 2px; border:1.5px solid #cbd5e1; border-radius:11px; padding:10px 12px; font-size:13px; font-family:inherit; -webkit-appearance:none; }
+  .restore-in:focus { outline:2px solid #16a34a; border-color:#16a34a; }
   .match .none { color:#64748b; font-style:italic; font-weight:400; }
   .friend-card details { margin-top:8px; font-size:13px; }
   .friend-card summary { cursor:pointer; font-weight:800; color:#334155; padding:4px 0; }
   .friend-card .numlist { color:#475569; line-height:1.6; padding:4px 0; }
-  #exitFriend, #exitList { margin-top:12px; width:100%; border:0; border-radius:14px; padding:11px; background:#16a34a; color:#fff; font-size:14px; font-weight:800; cursor:pointer; }
+  #exitFriend, #exitList, #doRestore, #exitRestore { margin-top:12px; width:100%; border:0; border-radius:14px; padding:11px; background:#16a34a; color:#fff; font-size:14px; font-weight:800; cursor:pointer; }
   .copybtn { display:block; margin:8px 0 2px; border:0; border-radius:11px; padding:10px 12px; background:#0f172a; color:#fff; font-weight:800; font-size:12.5px; cursor:pointer; font-family:inherit; -webkit-tap-highlight-color:transparent; }
   .copybtn:active { filter:brightness(1.15); }
 
@@ -532,13 +543,44 @@ function renderMyList() {
       ${dup.length ? '<button class="copybtn" data-copy="dup">📋 Doppelte-Nummern kopieren</button>' : '<span class="none">Noch keine Doppelten markiert.</span>'}
       ${dup.length ? `<details><summary>Alle mit Namen anzeigen</summary><div class="numlist">${groupList(dup, true)}</div></details>` : ""}
     </div>
+    <div class="match match-save">
+      <h3>💾 Sichern &amp; auf neues Gerät übertragen</h3>
+      <div class="saveinfo">Kein Konto nötig! Sichere deinen Stand als Link, schick ihn dir selbst (WhatsApp/Notiz) und öffne ihn auf dem anderen Handy/PC — dann „Laden" tippen.</div>
+      <button class="copybtn" data-copy="backup">🔗 Backup-Link kopieren</button>
+      <details><summary>Oder per Code übertragen / wiederherstellen</summary>
+        <button class="copybtn" data-copy="code">📋 Backup-Code kopieren</button>
+        <input id="restoreIn" class="restore-in" placeholder="Code oder Backup-Link hier einfügen…" autocomplete="off" spellcheck="false">
+        <button class="copybtn" id="restoreBtn" style="background:#16a34a">♻️ Diesen Stand laden</button>
+      </details>
+    </div>
     <button id="exitList">✕ Schließen</button>
   </div>`;
+
+  const nm = localStorage.getItem(NKEY) || "";
+  const code = encodeState(state);
+  const backupLink = location.origin + location.pathname + "#r=" + code + (nm ? "&n=" + encodeURIComponent(nm) : "");
 
   const bm = box.querySelector('[data-copy="miss"]');
   if (bm) bm.addEventListener("click", (e) => copyToClipboard(missNums, e.target));
   const bd = box.querySelector('[data-copy="dup"]');
   if (bd) bd.addEventListener("click", (e) => copyToClipboard(dupNums, e.target));
+  box.querySelector('[data-copy="backup"]').addEventListener("click", (e) => copyToClipboard(backupLink, e.target));
+  box.querySelector('[data-copy="code"]').addEventListener("click", (e) => copyToClipboard(code, e.target));
+  document.getElementById("restoreBtn").addEventListener("click", () => {
+    let val = document.getElementById("restoreIn").value.trim();
+    if (!val) return;
+    const m = val.match(/[#&?]r=([^&\s]+)/);   // aus vollem Link den Code ziehen
+    if (m) val = decodeURIComponent(m[1]);
+    const data = decodeState(val, TOTAL);
+    if (!data) { alert("Code konnte nicht gelesen werden. Bitte den kompletten Code/Link einfügen."); return; }
+    let have = 0; for (const v of data) if (v >= 1) have++;
+    if (!confirm("Diesen Stand laden (" + have + "/992)? Dein aktueller Stand auf diesem Gerät wird ersetzt.")) return;
+    state = data.slice();
+    saveState();
+    render();
+    box.innerHTML = "";
+    alert("Sammlung geladen! ✅");
+  });
   document.getElementById("exitList").addEventListener("click", () => { box.innerHTML = ""; });
   box.scrollIntoView({ behavior: "smooth", block: "start" });
 }
@@ -577,14 +619,11 @@ function groupList(indices, withNames) {
   }).join("<br>");
 }
 
-function renderFriendView() {
+function renderFriendView(enc, name) {
   const box = document.getElementById("friendView");
-  const p = new URLSearchParams(location.hash.slice(1));
-  const enc = p.get("s");
-  if (!enc) { box.innerHTML = ""; return; }
   const friend = decodeState(enc, TOTAL);
   if (!friend) { box.innerHTML = ""; return; }
-  const name = p.get("n") || "Dein Tauschpartner";
+  name = name || "Dein Tauschpartner";
 
   const fMiss = [], fDup = [], give = [], get = [];
   for (let i = 0; i < TOTAL; i++) {
@@ -612,17 +651,56 @@ function renderFriendView() {
     <button id="exitFriend">✕ Ansicht schließen — zu meiner Liste</button>
   </div>`;
 
-  document.getElementById("exitFriend").addEventListener("click", () => {
-    history.replaceState(null, "", location.pathname);
-    renderFriendView();
-  });
+  document.getElementById("exitFriend").addEventListener("click", clearHash);
 }
 
-window.addEventListener("hashchange", renderFriendView);
+/* Eigener Backup-Link (#r=): Sammlung in die EIGENE App laden */
+function renderRestoreView(enc) {
+  const box = document.getElementById("friendView");
+  const data = decodeState(enc, TOTAL);
+  if (!data) {
+    box.innerHTML = `<div class="friend-card"><h2>⚠️ Backup nicht lesbar</h2>
+      <div class="fstats">Der Link/Code ist unvollständig. Bitte den kompletten Backup-Link öffnen.</div>
+      <button id="exitRestore">✕ Schließen</button></div>`;
+    document.getElementById("exitRestore").addEventListener("click", clearHash);
+    return;
+  }
+  let have = 0, dup = 0;
+  for (const v of data) { if (v >= 1) have++; if (v === 2) dup++; }
+  box.innerHTML = `<div class="friend-card">
+    <h2>💾 Gesicherte Sammlung gefunden</h2>
+    <div class="fstats">Enthält ✅ ${have}/992 Sticker · 🔁 ${dup} doppelt</div>
+    <div class="match match-get"><h3>⚠️ Achtung</h3>Wenn du lädst, wird dein <b>aktueller Stand auf diesem Gerät ersetzt</b>.</div>
+    <button id="doRestore">✅ Ja, diese Sammlung laden</button>
+    <button id="exitRestore" style="background:#94a3b8">✕ Abbrechen</button>
+  </div>`;
+  document.getElementById("doRestore").addEventListener("click", () => {
+    state = data.slice();
+    saveState();
+    render();
+    clearHash();
+    alert("Sammlung wiederhergestellt! ✅");
+  });
+  document.getElementById("exitRestore").addEventListener("click", clearHash);
+}
+
+function clearHash() {
+  history.replaceState(null, "", location.pathname);
+  handleHash();
+}
+
+function handleHash() {
+  const p = new URLSearchParams(location.hash.slice(1));
+  if (p.has("s")) return renderFriendView(p.get("s"), p.get("n"));
+  if (p.has("r")) return renderRestoreView(p.get("r"));
+  document.getElementById("friendView").innerHTML = "";
+}
+
+window.addEventListener("hashchange", handleHash);
 
 /* ── Start ────────────────────────────────────────────────────── */
 render();
-renderFriendView();
+handleHash();
 </script>
 </body>
 </html>
