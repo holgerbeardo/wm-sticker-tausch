@@ -1,0 +1,13 @@
+{
+  "name": "spotify-to-apple-music",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Importiert eine Spotify-Playlist (CSV), lädt die Songs von YouTube, taggt sie sauber und legt sie für Apple Music ab.",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

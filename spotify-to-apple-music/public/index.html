@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Spotify → Apple Music</title>
+<style>
+  :root {
+    --bg: #0f1115; --card: #181b22; --line: #262a33; --text: #e7e9ee;
+    --muted: #9aa1ad; --green: #1db954; --green-d: #159843; --red: #ff5c5c;
+    --blue: #4b9fff; --amber: #ffb23e;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  header {
+    padding: 22px 24px; border-bottom: 1px solid var(--line);
+    display: flex; align-items: center; gap: 12px;
+  }
+  header h1 { font-size: 19px; margin: 0; font-weight: 650; }
+  header .dot { width: 26px; height: 26px; border-radius: 7px; background: var(--green); display: grid; place-items: center; }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 24px; }
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+    padding: 20px; margin-bottom: 18px;
+  }
+  .card h2 { margin: 0 0 12px; font-size: 15px; font-weight: 600; }
+  .muted { color: var(--muted); }
+  .small { font-size: 13px; }
+  .drop {
+    border: 2px dashed var(--line); border-radius: 12px; padding: 34px 20px;
+    text-align: center; cursor: pointer; transition: .15s;
+  }
+  .drop:hover, .drop.over { border-color: var(--green); background: #14261a; }
+  .row { display: flex; gap: 14px; flex-wrap: wrap; align-items: flex-end; }
+  .field { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 200px; }
+  label { font-size: 13px; color: var(--muted); }
+  input[type=text], select {
+    background: #0f1218; border: 1px solid var(--line); color: var(--text);
+    border-radius: 9px; padding: 10px 12px; font-size: 14px; width: 100%;
+  }
+  button {
+    background: var(--green); color: #062b13; border: 0; border-radius: 10px;
+    padding: 12px 22px; font-size: 15px; font-weight: 650; cursor: pointer;
+  }
+  button:hover { background: var(--green-d); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button.ghost { background: transparent; color: var(--text); border: 1px solid var(--line); }
+  .banner { padding: 12px 14px; border-radius: 10px; font-size: 14px; margin-bottom: 14px; }
+  .banner.err { background: #2a1618; border: 1px solid #4a2226; color: #ffb4b4; }
+  .banner.ok  { background: #12241a; border: 1px solid #1f4a30; color: #a8e9c0; }
+  code { background: #0f1218; padding: 2px 7px; border-radius: 6px; font-size: 13px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 500; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+  td.st { white-space: nowrap; }
+  .pill { display: inline-block; padding: 2px 9px; border-radius: 20px; font-size: 12px; font-weight: 600; }
+  .pill.waiting { background: #21252e; color: var(--muted); }
+  .pill.searching, .pill.downloading, .pill.tagging, .pill.queued, .pill.retry { background: #1a2b3d; color: var(--blue); }
+  .pill.done { background: #12331f; color: #67e39a; }
+  .pill.skipped { background: #2a2410; color: var(--amber); }
+  .pill.error { background: #331416; color: var(--red); }
+  .bar { height: 8px; background: #0f1218; border-radius: 6px; overflow: hidden; margin-top: 4px; }
+  .bar > i { display: block; height: 100%; background: var(--green); width: 0; transition: width .2s; }
+  .steps { counter-reset: s; margin: 0; padding: 0; list-style: none; }
+  .steps li { padding: 6px 0 6px 30px; position: relative; }
+  .steps li::before {
+    counter-increment: s; content: counter(s); position: absolute; left: 0; top: 5px;
+    width: 20px; height: 20px; border-radius: 50%; background: var(--green); color: #062b13;
+    font-size: 12px; font-weight: 700; display: grid; place-items: center;
+  }
+  .hidden { display: none; }
+  a { color: var(--blue); }
+</style>
+</head>
+<body>
+<header>
+  <div class="dot">🎵</div>
+  <h1>Spotify → Apple Music</h1>
+</header>
+
+<div class="wrap">
+
+  <div id="toolBanner"></div>
+
+  <div class="card" id="helpCard">
+    <h2>So funktioniert's</h2>
+    <ol class="steps small muted">
+      <li>Playlist bei <a href="https://exportify.net" target="_blank" rel="noopener">exportify.net</a> als CSV exportieren (mit Spotify anmelden → Playlist → „Export").</li>
+      <li>Die CSV-Datei hier unten reinziehen.</li>
+      <li>Ordnername & Format prüfen, dann <b>Download starten</b>.</li>
+      <li>Danach in der <b>Music</b>-App: <code>Ablage → Zur Mediathek hinzufügen…</code> → Ordner wählen → iPhone synchronisieren.</li>
+    </ol>
+  </div>
+
+  <div class="card">
+    <h2>1 · Spotify-CSV importieren</h2>
+    <div class="drop" id="drop">
+      <div style="font-size:34px">📄</div>
+      <div style="margin-top:8px">CSV hierher ziehen oder <b>klicken zum Auswählen</b></div>
+      <div class="small muted" style="margin-top:4px">Exportify-Format wird automatisch erkannt</div>
+    </div>
+    <input type="file" id="file" accept=".csv,text/csv" class="hidden" />
+    <div id="parseInfo" class="small muted" style="margin-top:10px"></div>
+  </div>
+
+  <div class="card hidden" id="optCard">
+    <h2>2 · Einstellungen</h2>
+    <div class="row">
+      <div class="field">
+        <label>Ordnername (Playlist)</label>
+        <input type="text" id="playlist" placeholder="Meine Playlist" />
+      </div>
+      <div class="field">
+        <label>Format</label>
+        <select id="format">
+          <option value="mp3">MP3 (überall kompatibel)</option>
+          <option value="m4a">M4A / AAC (Apple-nativ)</option>
+        </select>
+      </div>
+    </div>
+    <div class="row" style="margin-top:14px">
+      <div class="field" style="flex:2">
+        <label>Zielordner (leer = Standard)</label>
+        <input type="text" id="outputDir" placeholder="" />
+      </div>
+    </div>
+    <div style="margin-top:18px; display:flex; gap:12px; align-items:center">
+      <button id="startBtn">⬇︎ Download starten</button>
+      <button class="ghost hidden" id="cancelBtn">Abbrechen</button>
+      <span class="small muted" id="overall"></span>
+    </div>
+  </div>
+
+  <div class="card hidden" id="listCard">
+    <h2>3 · Songs</h2>
+    <table>
+      <thead><tr><th style="width:34px">#</th><th>Titel</th><th>Interpret</th><th style="width:180px">Status</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+
+  <div id="doneBanner"></div>
+</div>
+
+<script>
+// ---------- CSV-Parser (robust, mit Anführungszeichen & Zeilenumbrüchen) ----------
+function parseCSV(text) {
+  const rows = []; let row = []; let field = ""; let q = false;
+  text = text.replace(/^﻿/, ""); // BOM entfernen
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) {
+      if (c === '"') { if (text[i+1] === '"') { field += '"'; i++; } else q = false; }
+      else field += c;
+    } else {
+      if (c === '"') q = true;
+      else if (c === ",") { row.push(field); field = ""; }
+      else if (c === "\n") { row.push(field); rows.push(row); row = []; field = ""; }
+      else if (c === "\r") { /* skip */ }
+      else field += c;
+    }
+  }
+  if (field.length || row.length) { row.push(field); rows.push(row); }
+  return rows.filter(r => r.length && r.some(x => x !== ""));
+}
+
+function col(header, names) {
+  const lower = header.map(h => h.toLowerCase().trim());
+  for (const n of names) { const i = lower.indexOf(n.toLowerCase()); if (i >= 0) return i; }
+  return -1;
+}
+
+function tracksFromCSV(text) {
+  const rows = parseCSV(text);
+  if (rows.length < 2) return [];
+  const h = rows[0];
+  const idx = {
+    title: col(h, ["Track Name", "Song Name", "Name", "Titel", "Track"]),
+    artist: col(h, ["Artist Name(s)", "Artist Name", "Artist", "Artists", "Interpret", "Künstler"]),
+    album: col(h, ["Album Name", "Album", "Album Title"]),
+    albumArtist: col(h, ["Album Artist Name(s)", "Album Artist", "Albuminterpret"]),
+    cover: col(h, ["Album Image URL", "Album Art", "Cover", "Image URL"]),
+    year: col(h, ["Album Release Date", "Release Date", "Year", "Jahr"]),
+    trackNumber: col(h, ["Track Number", "Track #", "Tracknummer"]),
+    discNumber: col(h, ["Disc Number", "Disc"]),
+  };
+  const get = (r, i) => (i >= 0 && i < r.length ? r[i].trim() : "");
+  const firstArtist = s => s.split(/[,;]/)[0].trim(); // "A, B" -> "A"
+  const out = [];
+  for (let i = 1; i < rows.length; i++) {
+    const r = rows[i];
+    const title = get(r, idx.title);
+    if (!title) continue;
+    out.push({
+      title,
+      artist: firstArtist(get(r, idx.artist)) || "Unbekannt",
+      album: get(r, idx.album),
+      albumArtist: get(r, idx.albumArtist),
+      cover: get(r, idx.cover),
+      year: get(r, idx.year),
+      trackNumber: get(r, idx.trackNumber),
+      discNumber: get(r, idx.discNumber),
+    });
+  }
+  return out;
+}
+
+// ---------- UI-Zustand ----------
+let TRACKS = [];
+let jobId = null;
+let es = null;
+
+const $ = s => document.querySelector(s);
+const drop = $("#drop"), fileInput = $("#file");
+
+drop.addEventListener("click", () => fileInput.click());
+drop.addEventListener("dragover", e => { e.preventDefault(); drop.classList.add("over"); });
+drop.addEventListener("dragleave", () => drop.classList.remove("over"));
+drop.addEventListener("drop", e => {
+  e.preventDefault(); drop.classList.remove("over");
+  if (e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]);
+});
+fileInput.addEventListener("change", e => { if (e.target.files[0]) loadFile(e.target.files[0]); });
+
+function loadFile(f) {
+  const reader = new FileReader();
+  reader.onload = () => {
+    TRACKS = tracksFromCSV(reader.result);
+    if (!TRACKS.length) {
+      $("#parseInfo").innerHTML = "⚠︎ Keine Songs erkannt. Ist das eine Exportify-CSV?";
+      return;
+    }
+    $("#parseInfo").innerHTML = "✓ <b>" + TRACKS.length + " Songs</b> erkannt aus <code>" + f.name + "</code>";
+    const name = f.name.replace(/\.csv$/i, "").replace(/[_-]+/g, " ").trim();
+    $("#playlist").value = name || "Playlist";
+    $("#optCard").classList.remove("hidden");
+    $("#listCard").classList.remove("hidden");
+    renderRows();
+  };
+  reader.readAsText(f);
+}
+
+function renderRows() {
+  $("#rows").innerHTML = TRACKS.map((t, i) =>
+    `<tr id="tr-${i}">
+       <td class="muted">${i+1}</td>
+       <td>${esc(t.title)}</td>
+       <td class="muted">${esc(t.artist)}</td>
+       <td class="st"><span class="pill waiting">wartet</span></td>
+     </tr>`).join("");
+}
+function esc(s){ return String(s||"").replace(/[&<>]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;"}[c])); }
+
+const LABELS = { waiting:"wartet", queued:"in Warteschlange", searching:"suche…", downloading:"lädt…", retry:"neuer Versuch", tagging:"tagge…", done:"fertig ✓", skipped:"übersprungen", error:"Fehler" };
+function setStatus(i, data) {
+  const cell = document.querySelector(`#tr-${i} .st`);
+  if (!cell) return;
+  const s = data.status || "waiting";
+  let label = LABELS[s] || s;
+  if (s === "downloading" && data.progress != null) label = "lädt " + Math.round(data.progress) + "%";
+  let html = `<span class="pill ${s}">${label}</span>`;
+  if (s === "error" && data.message) html += `<div class="small" style="color:var(--red);margin-top:3px">${esc(data.message)}</div>`;
+  cell.innerHTML = html;
+}
+
+// ---------- Start / SSE ----------
+$("#startBtn").addEventListener("click", async () => {
+  if (!TRACKS.length) return;
+  $("#startBtn").disabled = true;
+  $("#doneBanner").innerHTML = "";
+  const body = {
+    tracks: TRACKS,
+    playlist: $("#playlist").value,
+    format: $("#format").value,
+    outputDir: $("#outputDir").value,
+  };
+  let r;
+  try { r = await (await fetch("/api/jobs", { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(body) })).json(); }
+  catch (e) { showErr("Server nicht erreichbar."); $("#startBtn").disabled = false; return; }
+  if (r.error) { showErr(r.error); $("#startBtn").disabled = false; return; }
+  jobId = r.id;
+  $("#cancelBtn").classList.remove("hidden");
+  $("#overall").textContent = "0 / " + r.total;
+
+  es = new EventSource(`/api/jobs/${jobId}/events`);
+  es.onmessage = ev => {
+    const m = JSON.parse(ev.data);
+    if (m.type === "track") setStatus(m.index, m.data);
+    else if (m.type === "overall") $("#overall").textContent = m.completed + " / " + m.total;
+    else if (m.type === "complete") finish(m);
+  };
+  es.onerror = () => {};
+});
+
+$("#cancelBtn").addEventListener("click", async () => {
+  if (jobId) await fetch(`/api/jobs/${jobId}/cancel`, { method:"POST" });
+  $("#cancelBtn").disabled = true;
+});
+
+function finish(m) {
+  if (es) es.close();
+  $("#startBtn").disabled = false;
+  $("#cancelBtn").classList.add("hidden");
+  $("#cancelBtn").disabled = false;
+  const cls = m.failed ? "" : "ok";
+  $("#doneBanner").innerHTML =
+    `<div class="banner ok">✅ Fertig: <b>${m.ok} Songs</b> gespeichert${m.failed ? `, ${m.failed} fehlgeschlagen` : ""}.
+     <div class="small" style="margin-top:6px">Ordner: <code>${esc(m.outDir)}</code></div>
+     <div class="small" style="margin-top:6px">Jetzt in der <b>Music</b>-App: <code>Ablage → Zur Mediathek hinzufügen…</code> → diesen Ordner wählen.</div>
+     </div>`;
+  $("#doneBanner").scrollIntoView({ behavior:"smooth" });
+}
+
+function showErr(msg) {
+  $("#doneBanner").innerHTML = `<div class="banner err">⚠︎ ${esc(msg)}</div>`;
+}
+
+// ---------- Werkzeug-Check beim Laden ----------
+(async () => {
+  try {
+    const c = await (await fetch("/api/check")).json();
+    if (c.defaultOutput) $("#outputDir").placeholder = c.defaultOutput;
+    if (!c.ok) {
+      const miss = [];
+      if (!c.tools.ytdlp.path) miss.push("yt-dlp");
+      if (!c.tools.ffmpeg.path) miss.push("ffmpeg");
+      $("#toolBanner").innerHTML =
+        `<div class="banner err">⚠︎ Es fehlt: <b>${miss.join(" & ")}</b>. Im Terminal installieren:
+         <div style="margin-top:8px"><code>brew install ${miss.join(" ")}</code></div></div>`;
+    } else {
+      $("#toolBanner").innerHTML =
+        `<div class="banner ok small">✓ Bereit — yt-dlp ${esc(c.tools.ytdlp.version||"")} · ffmpeg vorhanden</div>`;
+    }
+  } catch (e) {}
+})();
+</script>
+</body>
+</html>
